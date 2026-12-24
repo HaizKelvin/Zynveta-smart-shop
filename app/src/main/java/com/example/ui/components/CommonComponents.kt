@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,9 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
@@ -31,13 +30,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.R
 import com.example.data.local.TransactionEntity
-import com.example.domain.HashChainEngine
 import com.example.domain.PaymentStatus
 import com.example.domain.SyncStatus
 import com.example.domain.TransactionIntent
@@ -248,19 +253,19 @@ fun TransactionLedgerRow(
                     val verifyIcon: ImageVector
                     when (syncStatus) {
                         SyncStatus.ANCHORED -> {
-                            verifyLabel = "Cloud Protected"
+                            verifyLabel = "Backed up"
                             verifyBg = VerifiedContainer
                             verifyFg = VerifiedTeal
                             verifyIcon = Icons.Rounded.Verified
                         }
                         SyncStatus.SYNCED -> {
-                            verifyLabel = "Protected"
+                            verifyLabel = "Saved"
                             verifyBg = VerifiedContainer
                             verifyFg = VerifiedTeal
                             verifyIcon = Icons.Rounded.Verified
                         }
                         SyncStatus.PENDING -> {
-                            verifyLabel = "Saved • Auto-Checking"
+                            verifyLabel = "On device"
                             verifyBg = BrassContainer
                             verifyFg = OnBrassContainer
                             verifyIcon = Icons.Rounded.Sync
@@ -332,5 +337,44 @@ fun SectionHeader(
                 )
             }
         }
+    }
+}
+
+private const val INTERNAL_BACKGROUND_IMAGE_URL =
+    "https://static.vecteezy.com/system/resources/thumbnails/075/419/074/small/a-store-front-with-a-green-door-and-windows-photo.jpg"
+
+@Composable
+fun StorefrontBackground(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val fallbackBg = painterResource(R.drawable.img_business_duka_shop_1798101547359)
+    val baseColor = MaterialTheme.colorScheme.background
+
+    Box(modifier = modifier.fillMaxSize()) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(INTERNAL_BACKGROUND_IMAGE_URL)
+                .crossfade(true)
+                .build(),
+            contentDescription = null,
+            placeholder = fallbackBg,
+            error = fallbackBg,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            baseColor.copy(alpha = 0.76f),
+                            baseColor.copy(alpha = 0.84f),
+                            baseColor.copy(alpha = 0.88f)
+                        )
+                    )
+                )
+        )
     }
 }

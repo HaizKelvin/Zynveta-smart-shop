@@ -307,8 +307,8 @@ fun VoiceTransactionSheet(
                             Text(
                                 text = when {
                                     isListening -> "Listening… tap to finish speaking"
-                                    isBusy -> "Parsing Swahili / Sheng with Gemini AI…"
-                                    else -> "Tap mic to dictate or edit text below"
+                                    isBusy -> "Understanding your entry…"
+                                    else -> "Tap mic to speak or type below"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -432,7 +432,7 @@ fun VoiceTransactionSheet(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text("Analyzing with Gemini AI…")
+                            Text("Reading entry…")
                         } else {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(19.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -485,7 +485,7 @@ private fun ParsedConfirmationForm(
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = VerifiedTeal, modifier = Modifier.size(18.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Parsed by ${initial.sourceLabel}",
+                        text = "Ready to save",
                         style = MaterialTheme.typography.labelMedium,
                         color = VerifiedTeal
                     )
@@ -676,7 +676,7 @@ private fun ParsedConfirmationForm(
                     .height(52.dp)
                     .testTag("confirm_save_ledger_button")
             ) {
-                Text("Save & Hash to Ledger", fontWeight = FontWeight.SemiBold)
+                Text("Save Entry", fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -10,7 +10,6 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
-import com.example.domain.HashChainEngine
 import com.example.domain.PassportSummary
 import java.io.File
 import java.io.FileOutputStream
@@ -70,18 +69,13 @@ object ReminderIntentHelper {
 
     fun sharePassportCode(context: Context, summary: PassportSummary) {
         val text = buildString {
-            appendLine("ZYNVETA VERIFIED CREDIT PASSPORT")
+            appendLine("ZYNVETA BUSINESS SUMMARY")
             appendLine("Shop: ${summary.shopName} (${summary.shopCode})")
-            appendLine("Total Verified Revenue: ${Formatters.formatKes(summary.totalRevenueKes)}")
+            appendLine("Total Sales: ${Formatters.formatKes(summary.totalRevenueKes)}")
             appendLine("Cash Collected: ${Formatters.formatKes(summary.totalCashCollectedKes)}")
-            appendLine("Deni Repayment Ratio: ${summary.repaymentRatioPercent}%")
-            appendLine("Outstanding Deni: ${Formatters.formatKes(summary.outstandingDeniKes)}")
-            appendLine("Transactions Logged: ${summary.totalTransactions} (${summary.anchoredCount} anchored)")
-            appendLine("Merkle Root: ${HashChainEngine.shortHash(summary.latestMerkleRoot, 10, 8)}")
-            if (!summary.latestTxHash.isNullOrBlank()) {
-                appendLine("Audit Ref: ${summary.latestTxHash}")
-            }
-            append("Verify at: /api/v1/public/verify-credit/${summary.shopCode}")
+            appendLine("Credit Repayment Ratio: ${summary.repaymentRatioPercent}%")
+            appendLine("Outstanding Credit: ${Formatters.formatKes(summary.outstandingDeniKes)}")
+            append("Total Entries: ${summary.totalTransactions}")
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -178,7 +172,7 @@ object PassportPdfExporter {
             "Deni Repaid" to Formatters.formatKes(summary.totalDeniRepaidKes),
             "Outstanding Deni" to Formatters.formatKes(summary.outstandingDeniKes),
             "Deni Repayment Ratio" to "${summary.repaymentRatioPercent}%",
-            "Ledger Entries" to "${summary.totalTransactions} total (${summary.anchoredCount} anchored, ${summary.pendingCount} local)"
+            "Ledger Entries" to "${summary.totalTransactions} total (${summary.syncedCount + summary.anchoredCount} backed up, ${summary.pendingCount} on device)"
         )
 
         rows.forEach { (label, value) ->
@@ -188,16 +182,8 @@ object PassportPdfExporter {
             y += 44f
         }
 
-        y += 20f
-        canvas.drawText("CRYPTOGRAPHIC INTEGRITY PROOF", 40f, y, goldPaint)
-        y += 24f
-        canvas.drawText("SHA-256 Merkle Root:", 40f, y, labelPaint)
-        y += 18f
-        canvas.drawText(summary.latestMerkleRoot, 40f, y, monoPaint)
         y += 28f
-        canvas.drawText("Latest Anchor Reference:", 40f, y, labelPaint)
-        y += 18f
-        canvas.drawText(summary.latestTxHash ?: "Pending backend relayer anchoring", 40f, y, monoPaint)
+        canvas.drawText("Zynveta Business Ledger • ${summary.shopCode}", 40f, y, labelPaint)
 
         pdfDocument.finishPage(page)
 

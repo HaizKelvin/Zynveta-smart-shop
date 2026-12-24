@@ -73,14 +73,14 @@ class ZynvetaRepository(
             return AuthResult.Error("Please enter your full name.")
         }
         if (!AuthSecurity.isValidIdentifier(cleanedId)) {
-            return AuthResult.Error("Enter a valid phone number (9+ digits) or email.")
+            return AuthResult.Error("Enter a valid email or phone number.")
         }
         if (pinOrPassword.length < 4) {
-            return AuthResult.Error("Use at least 4 characters or digits for your PIN/password.")
+            return AuthResult.Error("Use at least 4 characters for your password.")
         }
         val existing = authDao.findUserByIdentifier(cleanedId)
         if (existing != null) {
-            return AuthResult.Error("An account with this phone/email already exists. Please log in.")
+            return AuthResult.Error("An account with this email already exists. Please log in.")
         }
         val salt = AuthSecurity.generateSaltHex()
         val hash = AuthSecurity.hashSecret(pinOrPassword, salt)
@@ -109,12 +109,12 @@ class ZynvetaRepository(
     ): AuthResult {
         val cleanedId = phoneOrEmail.trim()
         if (cleanedId.isEmpty() || pinOrPassword.isEmpty()) {
-            return AuthResult.Error("Enter your phone/email and PIN to continue.")
+            return AuthResult.Error("Enter your email and password to continue.")
         }
         val user = authDao.findUserByIdentifier(cleanedId)
             ?: return AuthResult.Error("No account found for $cleanedId. Create an account first.")
         if (!AuthSecurity.verifySecret(pinOrPassword, user.passwordSalt, user.passwordHash)) {
-            return AuthResult.Error("Incorrect PIN or password. Please try again.")
+            return AuthResult.Error("Incorrect password. Please try again.")
         }
 
         // Optionally refresh backend JWT if a Spring Boot backend URL is configured
@@ -153,6 +153,39 @@ class ZynvetaRepository(
             )
         }
         return AuthResult.Success(session, needsShopRegistration = firstShop == null)
+    }
+
+    suspend fun verifyAccountForReset(emailOrPhone: String): Result<String> {
+        val cleaned = emailOrPhone.trim()
+        if (!AuthSecurity.isValidIdentifier(cleaned)) {
+            return Result.failure(IllegalArgumentException("Enter a valid email or phone number."))
+        }
+        val user = authDao.findUserByIdentifier(cleaned)
+            ?: return Result.failure(IllegalArgumentException("No account found for $cleaned."))
+        return Result.success(user.phoneOrEmail)
+    }
+
+    suspend fun resetPassword(
+        emailOrPhone: String,
+        newPassword: String,
+        confirmPassword: String
+    ): Result<Unit> {
+        val cleaned = emailOrPhone.trim()
+        if (cleaned.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Enter your account email."))
+        }
+        if (newPassword.length < 4) {
+            return Result.failure(IllegalArgumentException("Use at least 4 characters for your new password."))
+        }
+        if (newPassword != confirmPassword) {
+            return Result.failure(IllegalArgumentException("Passwords do not match."))
+        }
+        val user = authDao.findUserByIdentifier(cleaned)
+            ?: return Result.failure(IllegalArgumentException("No account found for $cleaned."))
+        val newSalt = AuthSecurity.generateSaltHex()
+        val newHash = AuthSecurity.hashSecret(newPassword, newSalt)
+        authDao.updatePassword(user.id, newSalt, newHash)
+        return Result.success(Unit)
     }
 
     suspend fun signInWithGoogle(
@@ -562,8 +595,8 @@ class ZynvetaRepository(
                                     .sumOf { it.totalAmountKes },
                                 totalDeniKes = pending.sumOf { it.balanceDueKes },
                                 anchoredAtMillis = now,
-                                networkName = "Cloud Backup • Verified Automatically",
-                                blockchainTxHash = response.blockchainTxHash ?: "cloud-verified"
+                                networkName = "Cloud Backup",
+                                blockchainTxHash = response.blockchainTxHash ?: "cloud-backup"
                             )
                         )
                     }
@@ -589,8 +622,8 @@ class ZynvetaRepository(
                         .sumOf { it.totalAmountKes },
                     totalDeniKes = pending.sumOf { it.balanceDueKes },
                     anchoredAtMillis = now,
-                    networkName = "Automatic Device Backup",
-                    blockchainTxHash = "seal-${localMerkle.take(10).uppercase()}"
+                    networkName = "Device Backup",
+                    blockchainTxHash = "backup-${localMerkle.take(8).uppercase()}"
                 )
             )
             txDao.updateSyncProof(

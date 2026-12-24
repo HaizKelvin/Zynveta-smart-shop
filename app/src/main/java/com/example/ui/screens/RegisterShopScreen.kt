@@ -62,6 +62,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.KENYA_COUNTIES
 import com.example.domain.ShopCategory
+import com.example.ui.components.StorefrontBackground
 import com.example.ui.theme.BrassBright
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -110,11 +111,10 @@ fun RegisterShopScreen(
     } else null
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        StorefrontBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,7 +158,7 @@ fun RegisterShopScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Create your verified Zynveta shop identity",
+                        text = "Set up your shop profile",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -227,7 +227,7 @@ fun RegisterShopScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Audit Ready",
+                                    text = "Ready",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = BrassBright
                                 )
@@ -432,7 +432,7 @@ fun RegisterShopScreen(
                     ) {
                         Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Register Business & Open Ledger")
+                        Text("Start Using Zynveta")
                     }
                 }
             }

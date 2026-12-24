@@ -122,6 +122,9 @@ interface AuthDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUser(user: UserAccountEntity): Long
 
+    @Query("UPDATE user_accounts SET passwordSalt = :salt, passwordHash = :hash WHERE id = :userId")
+    suspend fun updatePassword(userId: Long, salt: String, hash: String)
+
     @Query("SELECT COUNT(*) FROM user_accounts")
     suspend fun userCount(): Int
 

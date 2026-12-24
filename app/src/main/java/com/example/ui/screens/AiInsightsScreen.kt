@@ -278,7 +278,7 @@ fun AiInsightsScreen(
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Text(
-                                            text = "Analyzing your sales, deni, and stock with Gemini AI…",
+                                            text = "Analyzing your sales, credit, and stock…",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = Color.White
                                         )

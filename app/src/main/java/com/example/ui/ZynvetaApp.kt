@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -56,6 +57,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.components.ShopSwitcherSheet
+import com.example.ui.components.StorefrontBackground
 import com.example.ui.components.VoiceTransactionSheet
 import com.example.ui.screens.AiInsightsScreen
 import com.example.ui.screens.AuthScreen
@@ -64,6 +66,7 @@ import com.example.ui.screens.DeniScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.PassportScreen
 import com.example.ui.screens.RegisterShopScreen
+import com.example.ui.screens.ResetPasswordScreen
 import com.example.ui.theme.BrassBright
 import com.example.util.signOutFromGoogle
 import com.google.firebase.Firebase
@@ -98,8 +101,14 @@ fun ZynvetaApp(
     val authSession by viewModel.authSession.collectAsStateWithLifecycle()
     val authLoading by viewModel.authLoading.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
+    val resetState by viewModel.resetState.collectAsStateWithLifecycle()
+    val resetLoading by viewModel.resetLoading.collectAsStateWithLifecycle()
+    val resetError by viewModel.resetError.collectAsStateWithLifecycle()
     val showRegisterShop by viewModel.showRegisterShop.collectAsStateWithLifecycle()
     val registeredShops by viewModel.registeredShops.collectAsStateWithLifecycle()
+
+    var showResetPassword by rememberSaveable { mutableStateOf(false) }
+    var resetPrefillEmail by rememberSaveable { mutableStateOf("") }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -121,39 +130,88 @@ fun ZynvetaApp(
         }
     }
 
-    // 1. Firebase Auth Gate (Google Sign-In via Credential Manager)
+    // 1. Account Sign-In Gate (Email/Password or Google)
     val signedInUser = firebaseUser
-    if (signedInUser == null) {
-        AuthScreen(
-            isLoading = authLoading,
-            errorMessage = authError,
-            onGoogleSignInSuccess = { name, email ->
-                firebaseUser = Firebase.auth.currentUser
-                viewModel.completeGoogleSignIn(name, email)
-            },
-            onGoogleSignInError = viewModel::setAuthError,
-            onClearError = viewModel::clearAuthError
-        )
+    val isSignedIn = signedInUser != null || authSession.isLoggedIn
+    if (!isSignedIn) {
+        if (showResetPassword) {
+            ResetPasswordScreen(
+                state = resetState,
+                initialEmail = resetPrefillEmail,
+                isLoading = resetLoading,
+                errorMessage = resetError,
+                useAuthBackground = true,
+                isSignedInFlow = false,
+                onVerifyEmail = viewModel::verifyEmailForReset,
+                onChangeEmail = viewModel::backToResetEmailStep,
+                onSubmitNewPassword = viewModel::submitPasswordReset,
+                onClearError = viewModel::clearResetError,
+                onDone = {
+                    val current = resetState
+                    if (current is ResetPasswordUiState.Success) {
+                        resetPrefillEmail = current.email
+                    }
+                    showResetPassword = false
+                },
+                onBack = { showResetPassword = false }
+            )
+        } else {
+            AuthScreen(
+                isLoading = authLoading,
+                errorMessage = authError,
+                initialEmail = resetPrefillEmail,
+                onLogin = viewModel::login,
+                onSignUp = viewModel::signUp,
+                onForgotPassword = { draft ->
+                    resetPrefillEmail = draft
+                    viewModel.startPasswordReset(draft, skipToNewPassword = false)
+                    showResetPassword = true
+                },
+                onGoogleSignInSuccess = { name, email ->
+                    firebaseUser = Firebase.auth.currentUser
+                    viewModel.completeGoogleSignIn(name, email)
+                },
+                onGoogleSignInError = viewModel::setAuthError,
+                onClearError = viewModel::clearAuthError
+            )
+        }
         return
     }
 
-    val uid = signedInUser.uid
-    key(uid) {
-        LaunchedEffect(uid) {
-            val email = signedInUser.email.orEmpty()
-            val displayName = signedInUser.displayName?.takeIf { it.isNotBlank() }
-                ?: email.substringBefore("@").ifBlank { "Shop Owner" }
-            if (email.isNotBlank() && (!authSession.isLoggedIn || authSession.contact != email)) {
-                viewModel.syncFirebaseUser(displayName, email)
+    val sessionKey = signedInUser?.uid ?: "account-${authSession.userId}"
+    key(sessionKey) {
+        if (signedInUser != null) {
+            LaunchedEffect(signedInUser.uid) {
+                val email = signedInUser.email.orEmpty()
+                val displayName = signedInUser.displayName?.takeIf { it.isNotBlank() }
+                    ?: email.substringBefore("@").ifBlank { "Shop Owner" }
+                if (email.isNotBlank() && (!authSession.isLoggedIn || authSession.contact != email)) {
+                    viewModel.syncFirebaseUser(displayName, email)
+                }
             }
         }
 
-        // 2. Business / Shop Registration Screen
-        if (showRegisterShop) {
+        // 2. Signed-in Password Change or Business / Shop Registration Screen
+        if (showResetPassword && signedInUser == null) {
+            ResetPasswordScreen(
+                state = resetState,
+                initialEmail = authSession.contact,
+                isLoading = resetLoading,
+                errorMessage = resetError,
+                useAuthBackground = false,
+                isSignedInFlow = true,
+                onVerifyEmail = viewModel::verifyEmailForReset,
+                onChangeEmail = viewModel::backToResetEmailStep,
+                onSubmitNewPassword = viewModel::submitPasswordReset,
+                onClearError = viewModel::clearResetError,
+                onDone = { showResetPassword = false },
+                onBack = { showResetPassword = false }
+            )
+        } else if (showRegisterShop) {
             val userShops = registeredShops.filter { it.ownerUserId == authSession.userId }
             RegisterShopScreen(
-                defaultOwnerName = authSession.fullName.ifBlank { signedInUser.displayName.orEmpty() },
-                defaultPhone = authSession.contact.ifBlank { signedInUser.email.orEmpty() },
+                defaultOwnerName = authSession.fullName.ifBlank { signedInUser?.displayName.orEmpty() },
+                defaultPhone = authSession.contact.ifBlank { signedInUser?.email.orEmpty() },
                 canGoBack = userShops.isNotEmpty(),
                 onBack = viewModel::closeRegisterShop,
                 onRegister = viewModel::registerShop
@@ -194,9 +252,11 @@ fun ZynvetaApp(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
+        StorefrontBackground()
+
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
                 if (currentRoute != ROUTE_PASSPORT && currentRoute != ROUTE_INSIGHTS) {
@@ -368,9 +428,20 @@ fun ZynvetaApp(
                 showShopSwitcher = false
                 viewModel.openRegisterShop()
             },
+            onChangePassword = if (firebaseUser == null) {
+                {
+                    showShopSwitcher = false
+                    viewModel.startPasswordReset(authSession.contact, skipToNewPassword = true)
+                    showResetPassword = true
+                }
+            } else null,
             onLogout = {
                 showShopSwitcher = false
-                signOutFromGoogle(credentialManager, scope) {
+                if (firebaseUser != null) {
+                    signOutFromGoogle(credentialManager, scope) {
+                        viewModel.logout()
+                    }
+                } else {
                     viewModel.logout()
                 }
             },

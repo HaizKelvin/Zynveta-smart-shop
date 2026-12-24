@@ -57,7 +57,6 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.AuditBatchEntity
 import com.example.domain.ChainVerificationReport
-import com.example.domain.HashChainEngine
 import com.example.domain.PassportSummary
 import com.example.domain.ShopSettings
 import com.example.ui.components.SectionHeader
@@ -113,7 +112,7 @@ fun PassportScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Trusted business summary & auto-backup",
+                            text = "Business summary & cloud backup",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -122,7 +121,7 @@ fun PassportScreen(
                         onClick = { showSettingsDialog = true },
                         modifier = Modifier.testTag("passport_settings_button")
                     ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Backend sync settings")
+                        Icon(Icons.Rounded.Settings, contentDescription = "Shop and backup settings")
                     }
                 }
             }
@@ -181,7 +180,7 @@ fun PassportScreen(
                                         )
                                     }
                                     Text(
-                                        text = "ZYNVETA TRUST PASSPORT",
+                                        text = "ZYNVETA BUSINESS PASSPORT",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                         color = BrassBright,
                                         maxLines = 1
@@ -232,23 +231,23 @@ fun PassportScreen(
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "VERIFIED RECORD SEAL",
+                                            text = "BACKUP STATUS",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                             color = BrassBright
                                         )
                                         Text(
-                                            text = if (summary.totalTransactions == 0) {
-                                                "Ready for your first sale"
-                                            } else {
-                                                "Seal ${HashChainEngine.shortHash(summary.latestMerkleRoot, 8, 6).uppercase()}"
+                                            text = when {
+                                                summary.totalTransactions == 0 -> "Ready for your first sale"
+                                                summary.pendingCount > 0 -> "${summary.pendingCount} entries waiting to back up"
+                                                else -> "All entries backed up"
                                             },
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = Color.White
                                         )
                                     }
                                     Icon(
                                         Icons.Rounded.Verified,
-                                        contentDescription = "Automatically verified seal",
+                                        contentDescription = "Backup status",
                                         tint = BrassBright,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -323,17 +322,13 @@ fun PassportScreen(
                 }
             }
 
-            // Automatic Record Protection Card (no manual blockchain verify required)
+            // Clean Backup Card
             item {
-                val intact = chainReport?.isIntact != false
-                val totalChecked = chainReport?.totalTransactions ?: summary.totalTransactions
+                val allSynced = summary.pendingCount == 0
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (intact) VerifiedTeal.copy(alpha = 0.35f) else DeniTerracotta.copy(alpha = 0.45f)
-                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -352,12 +347,12 @@ fun PassportScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (intact) VerifiedContainer else DeniContainer
+                                    color = if (allSynced) VerifiedContainer else BrassContainer
                                 ) {
                                     Icon(
-                                        imageVector = if (intact) Icons.Rounded.Shield else Icons.Rounded.WarningAmber,
+                                        imageVector = if (allSynced) Icons.Rounded.Verified else Icons.Rounded.Sync,
                                         contentDescription = null,
-                                        tint = if (intact) VerifiedTeal else DeniTerracotta,
+                                        tint = if (allSynced) VerifiedTeal else OnBrassContainer,
                                         modifier = Modifier
                                             .padding(8.dp)
                                             .size(20.dp)
@@ -365,15 +360,15 @@ fun PassportScreen(
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = if (intact) "Records Auto-Protected" else "Attention Needed",
+                                        text = "Back Up Your Records",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (totalChecked == 0) {
-                                            "Checks run automatically as you add sales"
+                                        text = if (allSynced) {
+                                            "Everything is saved and up to date"
                                         } else {
-                                            "$totalChecked records checked automatically"
+                                            "${summary.pendingCount} new entries ready to back up"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,14 +376,14 @@ fun PassportScreen(
                                 }
                             }
                             StatusPill(
-                                label = if (intact) "AUTO" else "CHECK",
-                                containerColor = if (intact) VerifiedContainer else DeniContainer,
-                                contentColor = if (intact) VerifiedTeal else OnDeniContainer
+                                label = if (allSynced) "UP TO DATE" else "PENDING",
+                                containerColor = if (allSynced) VerifiedContainer else BrassContainer,
+                                contentColor = if (allSynced) VerifiedTeal else OnBrassContainer
                             )
                         }
 
                         Text(
-                            text = "You don't need to do anything technical — Zynveta automatically protects your book against accidental edits or tampering every time you save.",
+                            text = "Save a snapshot of your sales, stock, and customer balances anytime.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -403,7 +398,7 @@ fun PassportScreen(
                         ) {
                             Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Back Up & Sync Now", maxLines = 1)
+                            Text("Back Up Now", maxLines = 1)
                         }
                     }
                 }
@@ -431,7 +426,7 @@ fun PassportScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Start recording sales and tap Back Up & Sync Now anytime to save a verified business snapshot.",
+                                text = "Start recording sales and tap Back Up Now anytime to save a snapshot.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -470,14 +465,6 @@ fun PassportScreen(
                                 text = batch.networkName,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                text = "Ref: ${batch.blockchainTxHash}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                color = OnBrassContainer,
-                                modifier = Modifier
-                                    .background(BrassContainer, RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -593,7 +580,7 @@ private fun BackendSettingsDialog(
                 OutlinedTextField(
                     value = backendUrl,
                     onValueChange = { backendUrl = it },
-                    label = { Text("Spring Boot API URL") },
+                    label = { Text("Server URL (optional)") },
                     placeholder = { Text("https://api.yourdomain.com/") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -601,12 +588,12 @@ private fun BackendSettingsDialog(
                 OutlinedTextField(
                     value = authToken,
                     onValueChange = { authToken = it },
-                    label = { Text("JWT Token (optional)") },
+                    label = { Text("Access Token (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Leave API URL blank to keep everything stored safely on this phone with automatic protection.",
+                    text = "Leave Server URL blank to keep everything stored on this phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

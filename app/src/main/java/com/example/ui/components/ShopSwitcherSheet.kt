@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AddBusiness
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +49,7 @@ fun ShopSwitcherSheet(
     shops: List<RegisteredShopEntity>,
     onSelectShop: (RegisteredShopEntity) -> Unit,
     onAddNewShop: () -> Unit,
+    onChangePassword: (() -> Unit)? = null,
     onLogout: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -92,11 +94,6 @@ fun ShopSwitcherSheet(
                         text = session.contact,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Signed in with Firebase Auth",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = VerifiedTeal
                     )
                 }
             }
@@ -174,6 +171,21 @@ fun ShopSwitcherSheet(
                 Icon(Icons.Rounded.AddBusiness, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Register Another Shop / Branch")
+            }
+
+            if (onChangePassword != null) {
+                OutlinedButton(
+                    onClick = onChangePassword,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("sheet_change_password_button")
+                ) {
+                    Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Change Password")
+                }
             }
 
             OutlinedButton(

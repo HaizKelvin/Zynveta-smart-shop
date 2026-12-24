@@ -276,7 +276,7 @@ fun DashboardScreen(
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Text(
-                                                text = if (chainReport?.isIntact != false) "Auto-Protected" else "Checking",
+                                                text = if (metrics.pendingSyncCount == 0) "Backed up" else "Pending sync",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = BrassBright,
                                                 maxLines = 1
@@ -433,12 +433,12 @@ fun DashboardScreen(
                                 .clickable(onClick = onNavigatePassport)
                         )
                         MetricCard(
-                            title = "Record Safety",
-                            value = if (chainReport?.isIntact != false) "Protected" else "Checking",
-                            subtitle = "Checked automatically",
-                            icon = Icons.Rounded.Shield,
-                            accentColor = if (chainReport?.isIntact != false) VerifiedTeal else DeniTerracotta,
-                            containerColor = if (chainReport?.isIntact != false) VerifiedContainer else DeniContainer,
+                            title = "Business Report",
+                            value = "Ready",
+                            subtitle = "Share PDF or summary",
+                            icon = Icons.Rounded.Verified,
+                            accentColor = VerifiedTeal,
+                            containerColor = VerifiedContainer,
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(20.dp))
@@ -514,7 +514,7 @@ fun DashboardScreen(
             item {
                 SectionHeader(
                     title = "Recent Ledger Entries",
-                    actionLabel = "Audit Passport",
+                    actionLabel = "View Report",
                     onActionClick = onNavigatePassport
                 )
             }

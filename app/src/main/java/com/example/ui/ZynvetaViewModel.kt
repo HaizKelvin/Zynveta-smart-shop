@@ -57,6 +57,12 @@ data class DashboardMetrics(
     val latestHash: String = HashChainEngine.GENESIS_HASH
 )
 
+sealed interface ResetPasswordUiState {
+    data object EnterEmail : ResetPasswordUiState
+    data class CreateNewPassword(val email: String) : ResetPasswordUiState
+    data class Success(val email: String) : ResetPasswordUiState
+}
+
 class ZynvetaViewModel(application: Application) : AndroidViewModel(application) {
     private val database = ZynvetaDatabase.getInstance(application)
     private val preferences = ShopPreferences(application)
@@ -237,6 +243,15 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
 
+    private val _resetState = MutableStateFlow<ResetPasswordUiState>(ResetPasswordUiState.EnterEmail)
+    val resetState: StateFlow<ResetPasswordUiState> = _resetState.asStateFlow()
+
+    private val _resetLoading = MutableStateFlow(false)
+    val resetLoading: StateFlow<Boolean> = _resetLoading.asStateFlow()
+
+    private val _resetError = MutableStateFlow<String?>(null)
+    val resetError: StateFlow<String?> = _resetError.asStateFlow()
+
     private val _showRegisterShop = MutableStateFlow(false)
     val showRegisterShop: StateFlow<Boolean> = _showRegisterShop.asStateFlow()
 
@@ -312,7 +327,7 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
                 _aiState.value = AiParseState.Idle
                 verifyChainIntegrity(announce = false)
                 LedgerSyncWorker.enqueueImmediateSync(getApplication())
-                _events.emit("Saved & automatically protected")
+                _events.emit("Entry saved")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save transaction", e)
                 _events.emit("Could not save entry: ${e.localizedMessage ?: "Unknown error"}")
@@ -326,7 +341,7 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
             _chainReport.value = report
             if (announce) {
                 val msg = if (report.isIntact) {
-                    "All ${report.totalTransactions} records checked & protected."
+                    "All ${report.totalTransactions} records are up to date."
                 } else {
                     "Some records need attention (${report.brokenTransactionIds.size})."
                 }
@@ -342,8 +357,7 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
             try {
                 when (val result = repository.syncPendingTransactions()) {
                     is SyncResult.Success -> {
-                        val destination = if (result.remoteBacked) "cloud backup" else "device backup snapshot"
-                        _events.emit("Backed up ${result.syncedCount} records to $destination")
+                        _events.emit("Backed up ${result.syncedCount} records")
                     }
                     is SyncResult.Message -> _events.emit(result.text)
                     is SyncResult.Error -> _events.emit(result.message)
@@ -417,7 +431,7 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch {
             repository.saveBackendSettings(shopName, ownerName, shopCode, backendUrl, authToken)
-            _events.emit("Sync settings updated.")
+            _events.emit("Settings saved.")
         }
     }
 
@@ -451,7 +465,7 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
                     is AuthResult.Success -> {
                         _showRegisterShop.value = result.needsShopRegistration
                         val greeting = if (result.needsShopRegistration) {
-                            "Signed in with Google! Register your business next."
+                            "Signed in! Register your shop next."
                         } else {
                             "Welcome back, ${result.session.fullName}!"
                         }
@@ -499,6 +513,64 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
                 }
             } finally {
                 _authLoading.value = false
+            }
+        }
+    }
+
+    fun startPasswordReset(prefillEmail: String = "", skipToNewPassword: Boolean = false) {
+        _resetError.value = null
+        _resetLoading.value = false
+        val cleaned = prefillEmail.trim()
+        _resetState.value = if (skipToNewPassword && cleaned.isNotBlank()) {
+            ResetPasswordUiState.CreateNewPassword(cleaned)
+        } else {
+            ResetPasswordUiState.EnterEmail
+        }
+    }
+
+    fun clearResetError() {
+        _resetError.value = null
+    }
+
+    fun backToResetEmailStep() {
+        _resetError.value = null
+        _resetState.value = ResetPasswordUiState.EnterEmail
+    }
+
+    fun verifyEmailForReset(emailOrPhone: String) {
+        if (_resetLoading.value) return
+        viewModelScope.launch {
+            _resetLoading.value = true
+            _resetError.value = null
+            try {
+                repository.verifyAccountForReset(emailOrPhone)
+                    .onSuccess { matched ->
+                        _resetState.value = ResetPasswordUiState.CreateNewPassword(matched)
+                    }
+                    .onFailure { err ->
+                        _resetError.value = err.message ?: "Could not find that account."
+                    }
+            } finally {
+                _resetLoading.value = false
+            }
+        }
+    }
+
+    fun submitPasswordReset(emailOrPhone: String, newPassword: String, confirmPassword: String) {
+        if (_resetLoading.value) return
+        viewModelScope.launch {
+            _resetLoading.value = true
+            _resetError.value = null
+            try {
+                repository.resetPassword(emailOrPhone, newPassword, confirmPassword)
+                    .onSuccess {
+                        _resetState.value = ResetPasswordUiState.Success(emailOrPhone.trim())
+                    }
+                    .onFailure { err ->
+                        _resetError.value = err.message ?: "Could not update password."
+                    }
+            } finally {
+                _resetLoading.value = false
             }
         }
     }
