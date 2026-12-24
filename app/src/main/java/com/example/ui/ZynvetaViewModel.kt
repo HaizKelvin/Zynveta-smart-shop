@@ -89,6 +89,12 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
     val registeredShops: StateFlow<List<RegisteredShopEntity>> = repository.allRegisteredShops
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val biometricEnabled: StateFlow<Boolean> = repository.biometricEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val biometricSavedEmail: StateFlow<String> = repository.biometricSavedEmail
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
     val weeklySalesPoints: StateFlow<List<DailySalesPoint>> = combine(transactions) { arr ->
         val txList = arr.first()
         val dayLabelFormat = SimpleDateFormat("EEE", Locale.US)
@@ -631,6 +637,44 @@ class ZynvetaViewModel(application: Application) : AndroidViewModel(application)
             _authError.value = null
             _insightsState.value = AiInsightsUiState.Idle
             _askState.value = AiAskUiState.Idle
+        }
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            val session = authSession.value
+            if (enabled && session.userId <= 0L) {
+                _events.emit("Please sign in again before turning on fingerprint login.")
+                return@launch
+            }
+            repository.setBiometricEnabled(
+                enabled = enabled,
+                userId = session.userId,
+                email = session.contact
+            )
+            _events.emit(
+                if (enabled) "Fingerprint login turned on."
+                else "Fingerprint login turned off."
+            )
+        }
+    }
+
+    fun unlockWithBiometric() {
+        if (_authLoading.value) return
+        viewModelScope.launch {
+            _authLoading.value = true
+            _authError.value = null
+            try {
+                when (val result = repository.unlockWithBiometric()) {
+                    is AuthResult.Success -> {
+                        _showRegisterShop.value = result.needsShopRegistration
+                        _events.emit("Welcome back, ${result.session.fullName}!")
+                    }
+                    is AuthResult.Error -> _authError.value = result.message
+                }
+            } finally {
+                _authLoading.value = false
+            }
         }
     }
 

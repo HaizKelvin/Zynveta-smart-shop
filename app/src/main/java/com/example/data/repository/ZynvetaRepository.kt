@@ -61,6 +61,8 @@ class ZynvetaRepository(
     val shopSettings: Flow<ShopSettings> = preferences.settingsFlow
     val authSession: Flow<AuthSession> = preferences.authSessionFlow
     val allRegisteredShops: Flow<List<RegisteredShopEntity>> = authDao.observeAllShops()
+    val biometricEnabled: Flow<Boolean> = preferences.biometricEnabledFlow
+    val biometricSavedEmail: Flow<String> = preferences.biometricSavedEmailFlow
 
     suspend fun signUp(
         fullName: String,
@@ -302,6 +304,41 @@ class ZynvetaRepository(
 
     suspend fun logout() {
         preferences.clearSession()
+    }
+
+    suspend fun setBiometricEnabled(enabled: Boolean, userId: Long, email: String) {
+        preferences.setBiometricEnrollment(
+            enabled = enabled,
+            userId = userId,
+            email = email
+        )
+    }
+
+    suspend fun unlockWithBiometric(): AuthResult {
+        val savedUserId = preferences.getBiometricUserId()
+            ?: return AuthResult.Error("Fingerprint login is not set up on this device yet.")
+        val user = authDao.findUserById(savedUserId)
+            ?: return AuthResult.Error("Saved account could not be found. Please log in with email or Google.")
+        val shops = authDao.getShopsForUser(user.id)
+        val firstShop = shops.firstOrNull()
+        val activeShopId = firstShop?.id ?: 0L
+        val session = AuthSession(
+            isLoggedIn = true,
+            userId = user.id,
+            fullName = user.fullName,
+            contact = user.phoneOrEmail,
+            activeShopId = activeShopId
+        )
+        preferences.setAuthSession(user.id, user.fullName, user.phoneOrEmail, activeShopId)
+        if (firstShop != null) {
+            preferences.setActiveShop(
+                shopId = firstShop.id,
+                shopName = firstShop.businessName,
+                ownerName = firstShop.ownerName,
+                shopCode = firstShop.shopCode
+            )
+        }
+        return AuthResult.Success(session, needsShopRegistration = firstShop == null)
     }
 
     suspend fun generateBusinessInsights(

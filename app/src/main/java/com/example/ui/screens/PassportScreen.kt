@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.AuditBatchEntity
+import com.example.data.local.TransactionEntity
 import com.example.domain.ChainVerificationReport
 import com.example.domain.PassportSummary
 import com.example.domain.ShopSettings
@@ -74,21 +76,26 @@ import com.example.ui.theme.VerifiedTeal
 import com.example.util.Formatters
 import com.example.util.PassportPdfExporter
 import com.example.util.ReminderIntentHelper
+import com.example.util.SpreadsheetExporter
+import com.example.util.rememberCsvDownloader
 
 @Composable
 fun PassportScreen(
     summary: PassportSummary,
     settings: ShopSettings,
+    transactions: List<TransactionEntity> = emptyList(),
     chainReport: ChainVerificationReport?,
     auditBatches: List<AuditBatchEntity>,
     onVerifyChain: () -> Unit,
     onSyncNow: () -> Unit,
     onSaveSettings: (String, String, String, String, String) -> Unit,
+    onExportFeedback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val downloadCsv = rememberCsvDownloader(onExportFeedback)
     var showSettingsDialog by remember { mutableStateOf(false) }
-    val previewBanner = if (LocalInspectionMode.current) painterResource(R.drawable.img_passport_banner_1798100310401) else null
+    val previewBanner = if (LocalInspectionMode.current) painterResource(R.drawable.img_business_analytics_1798101549895) else null
     val previewLogo = if (LocalInspectionMode.current) painterResource(R.drawable.img_zynveta_logo) else null
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -96,7 +103,7 @@ fun PassportScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -135,7 +142,7 @@ fun PassportScreen(
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         AsyncImage(
-                            model = R.drawable.img_passport_banner_1798100310401,
+                            model = R.drawable.img_business_analytics_1798101549895,
                             contentDescription = "Credit Passport geometric seal background",
                             placeholder = previewBanner,
                             error = previewBanner,
@@ -260,40 +267,60 @@ fun PassportScreen(
 
             // Export & Share Action Row
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = { ReminderIntentHelper.sharePassportCode(context, summary) },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .testTag("share_passport_button")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share Code", maxLines = 1)
+                        Button(
+                            onClick = { ReminderIntentHelper.sharePassportCode(context, summary) },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .testTag("share_passport_button")
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Share Code", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val pdf = PassportPdfExporter.generatePdf(context, summary)
+                                    ReminderIntentHelper.sharePassportPdf(context, pdf, summary)
+                                }.onFailure {
+                                    Toast.makeText(context, "Could not export PDF.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .testTag("export_pdf_button")
+                        ) {
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Export PDF", maxLines = 1)
+                        }
                     }
                     OutlinedButton(
                         onClick = {
-                            runCatching {
-                                val pdf = PassportPdfExporter.generatePdf(context, summary)
-                                ReminderIntentHelper.sharePassportPdf(context, pdf, summary)
-                            }.onFailure {
-                                Toast.makeText(context, "Could not export PDF.", Toast.LENGTH_SHORT).show()
+                            downloadCsv(
+                                SpreadsheetExporter.suggestedFileName("report", summary.shopCode)
+                            ) {
+                                SpreadsheetExporter.passportReportToCsv(summary, transactions)
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(50.dp)
-                            .testTag("export_pdf_button")
+                            .testTag("export_csv_button")
                     ) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export PDF", maxLines = 1)
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Download Spreadsheet (CSV)", maxLines = 1)
                     }
                 }
             }

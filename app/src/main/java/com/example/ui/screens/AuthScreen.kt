@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
@@ -78,6 +79,7 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.SpaceGroteskFamily
+import com.example.util.BiometricAuthHelper
 import com.example.util.attemptAutoGoogleSignIn
 import com.example.util.launchGoogleSignIn
 
@@ -95,6 +97,10 @@ fun AuthScreen(
     onGoogleSignInSuccess: (fullName: String, email: String) -> Unit,
     onGoogleSignInError: (String) -> Unit,
     onClearError: () -> Unit,
+    biometricAvailable: Boolean = false,
+    biometricEnabled: Boolean = false,
+    biometricSavedEmail: String = "",
+    onBiometricSuccess: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -518,6 +524,53 @@ fun AuthScreen(
                                         text = "Continue with Google",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                         color = Color(0xFF1F1F1F)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Optional Fingerprint Sign-In Button
+                        if (!isSignUpMode && biometricAvailable && biometricEnabled && biometricSavedEmail.isNotBlank()) {
+                            Surface(
+                                onClick = {
+                                    if (!isLoading && !isGoogleLoading) {
+                                        onClearError()
+                                        BiometricAuthHelper.launchBiometricPrompt(
+                                            context = context,
+                                            title = "Sign in to Zynveta",
+                                            subtitle = "Touch the sensor to continue as $biometricSavedEmail",
+                                            negativeButtonText = "Use password",
+                                            onSuccess = onBiometricSuccess,
+                                            onError = { msg -> onGoogleSignInError(msg) },
+                                            onCancel = {}
+                                        )
+                                    }
+                                },
+                                enabled = !isLoading && !isGoogleLoading,
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFEAF4F0),
+                                border = BorderStroke(1.dp, EmeraldDeep.copy(alpha = 0.28f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("auth_fingerprint_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fingerprint,
+                                        contentDescription = "Fingerprint icon",
+                                        tint = EmeraldDeep,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Use Fingerprint",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = EmeraldDeep
                                     )
                                 }
                             }

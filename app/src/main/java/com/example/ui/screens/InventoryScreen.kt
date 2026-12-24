@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
@@ -71,14 +72,20 @@ import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.VerifiedContainer
 import com.example.ui.theme.VerifiedTeal
 import com.example.util.Formatters
+import com.example.util.SpreadsheetExporter
+import com.example.util.rememberCsvDownloader
 
 @Composable
 fun InventoryScreen(
+    shopName: String = "My Shop",
+    shopCode: String = "",
     products: List<ProductEntity>,
     onAdjustStock: (ProductEntity, Double) -> Unit,
     onSaveProduct: (Long, String, String, String, Long, Long, Double, Double) -> Unit,
+    onExportFeedback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val downloadCsv = rememberCsvDownloader(onExportFeedback)
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -115,7 +122,7 @@ fun InventoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -204,17 +211,48 @@ fun InventoryScreen(
             }
 
             item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search your products…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("inventory_search_input")
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search your products…") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("inventory_search_input")
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            if (products.isEmpty()) {
+                                onExportFeedback("Add a stock item before exporting.")
+                            } else {
+                                downloadCsv(
+                                    SpreadsheetExporter.suggestedFileName("stock", shopCode)
+                                ) {
+                                    SpreadsheetExporter.inventoryToCsv(products, shopName)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .height(52.dp)
+                            .testTag("inventory_export_csv_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Download stock spreadsheet",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("CSV", maxLines = 1)
+                    }
+                }
             }
 
             item {

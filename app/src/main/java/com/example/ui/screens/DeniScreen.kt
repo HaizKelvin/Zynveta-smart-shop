@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
@@ -61,16 +62,21 @@ import com.example.ui.theme.VerifiedContainer
 import com.example.ui.theme.VerifiedTeal
 import com.example.util.Formatters
 import com.example.util.ReminderIntentHelper
+import com.example.util.SpreadsheetExporter
+import com.example.util.rememberCsvDownloader
 
 @Composable
 fun DeniScreen(
     shopName: String,
+    shopCode: String = "",
     customers: List<CustomerEntity>,
     onRecordRepayment: (CustomerEntity, Long, String) -> Unit,
     onAddCustomer: (String, String, Long) -> Unit,
+    onExportFeedback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val downloadCsv = rememberCsvDownloader(onExportFeedback)
     var activePaymentCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var showAddCustomer by remember { mutableStateOf(false) }
 
@@ -85,35 +91,61 @@ fun DeniScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "Customer Deni Book",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Credit tracking with 1-tap reminders",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(
-                        onClick = { showAddCustomer = true },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.testTag("add_customer_button")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Customer Deni Book",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "Credit tracking with 1-tap reminders",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = { showAddCustomer = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("add_customer_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Add")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (customers.isEmpty()) {
+                                onExportFeedback("Add a credit customer before exporting.")
+                            } else {
+                                downloadCsv(
+                                    SpreadsheetExporter.suggestedFileName("credit-deni", shopCode)
+                                ) {
+                                    SpreadsheetExporter.customersToCsv(customers, shopName)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("deni_export_csv_button")
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Download Credit Ledger (CSV)")
                     }
                 }
             }

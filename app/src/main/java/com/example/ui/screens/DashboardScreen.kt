@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +77,8 @@ import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.VerifiedContainer
 import com.example.ui.theme.VerifiedTeal
 import com.example.util.Formatters
+import com.example.util.SpreadsheetExporter
+import com.example.util.rememberCsvDownloader
 
 @Composable
 fun DashboardScreen(
@@ -91,10 +95,12 @@ fun DashboardScreen(
     onNavigateInsights: () -> Unit,
     onNavigateDeni: () -> Unit,
     onNavigatePassport: () -> Unit,
+    onExportFeedback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_dashboard_hero_1798100310445) else null
-    val previewEmpty = if (LocalInspectionMode.current) painterResource(R.drawable.img_empty_ledger_1798100311233) else null
+    val downloadCsv = rememberCsvDownloader(onExportFeedback)
+    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_auth_hero_1798101191287) else null
+    val previewEmpty = if (LocalInspectionMode.current) painterResource(R.drawable.img_business_duka_shop_1798101547359) else null
     val previewLogo = if (LocalInspectionMode.current) painterResource(R.drawable.img_zynveta_logo) else null
 
     Box(
@@ -108,8 +114,8 @@ fun DashboardScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 12.dp,
-                bottom = 104.dp
+                top = 10.dp,
+                bottom = 88.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -126,7 +132,7 @@ fun DashboardScreen(
                             .height(210.dp)
                     ) {
                         AsyncImage(
-                            model = R.drawable.img_dashboard_hero_1798100310445,
+                            model = R.drawable.img_auth_hero_1798101191287,
                             contentDescription = "Zynveta shop ledger hero banner",
                             placeholder = previewHero,
                             error = previewHero,
@@ -512,11 +518,39 @@ fun DashboardScreen(
 
             // Recent Ledger Section
             item {
-                SectionHeader(
-                    title = "Recent Ledger Entries",
-                    actionLabel = "View Report",
-                    onActionClick = onNavigatePassport
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(
+                        title = "Recent Ledger Entries",
+                        actionLabel = "View Report",
+                        onActionClick = onNavigatePassport
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            if (transactions.isEmpty()) {
+                                onExportFeedback("Record a sale first, or download from Passport.")
+                            } else {
+                                downloadCsv(
+                                    SpreadsheetExporter.suggestedFileName("transactions", settings.shopCode)
+                                ) {
+                                    SpreadsheetExporter.transactionsToCsv(transactions, settings.shopName)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dashboard_export_csv_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Download Transactions Spreadsheet (CSV)")
+                    }
+                }
             }
 
             if (transactions.isEmpty()) {
@@ -532,7 +566,7 @@ fun DashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             AsyncImage(
-                                model = R.drawable.img_empty_ledger_1798100311233,
+                                model = R.drawable.img_business_duka_shop_1798101547359,
                                 contentDescription = "Empty voice ledger illustration",
                                 placeholder = previewEmpty,
                                 error = previewEmpty,

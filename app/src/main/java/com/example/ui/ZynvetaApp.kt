@@ -1,13 +1,23 @@
 package com.example.ui
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -16,22 +26,29 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,11 +59,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,10 +89,14 @@ import com.example.ui.screens.PassportScreen
 import com.example.ui.screens.RegisterShopScreen
 import com.example.ui.screens.ResetPasswordScreen
 import com.example.ui.theme.BrassBright
+import com.example.ui.theme.SpaceGroteskFamily
+import com.example.ui.theme.VerifiedTeal
+import com.example.util.BiometricAuthHelper
 import com.example.util.signOutFromGoogle
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
 
 const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_INVENTORY = "inventory"
@@ -82,18 +107,50 @@ const val ROUTE_PASSPORT = "passport"
 private data class NavDestination(
     val route: String,
     val label: String,
+    val subtitle: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 )
 
 private val NAV_DESTINATIONS = listOf(
-    NavDestination(ROUTE_DASHBOARD, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    NavDestination(ROUTE_INVENTORY, "Stock", Icons.Rounded.Inventory2, Icons.Outlined.Inventory2),
-    NavDestination(ROUTE_INSIGHTS, "Insights", Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
-    NavDestination(ROUTE_DENI, "Deni", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    NavDestination(ROUTE_PASSPORT, "Passport", Icons.Rounded.VerifiedUser, Icons.Outlined.VerifiedUser)
+    NavDestination(
+        ROUTE_DASHBOARD,
+        "Home",
+        "Today's sales, alerts & recent entries",
+        Icons.Rounded.Home,
+        Icons.Outlined.Home
+    ),
+    NavDestination(
+        ROUTE_INVENTORY,
+        "Stock",
+        "Items, prices, low stock & CSV export",
+        Icons.Rounded.Inventory2,
+        Icons.Outlined.Inventory2
+    ),
+    NavDestination(
+        ROUTE_INSIGHTS,
+        "Insights",
+        "Sales charts & business tips",
+        Icons.Rounded.AutoAwesome,
+        Icons.Outlined.AutoAwesome
+    ),
+    NavDestination(
+        ROUTE_DENI,
+        "Deni",
+        "Customer credit balances & reminders",
+        Icons.Rounded.AccountBalanceWallet,
+        Icons.Outlined.AccountBalanceWallet
+    ),
+    NavDestination(
+        ROUTE_PASSPORT,
+        "Passport",
+        "PDF, spreadsheet & backup reports",
+        Icons.Rounded.VerifiedUser,
+        Icons.Outlined.VerifiedUser
+    )
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ZynvetaApp(
     viewModel: ZynvetaViewModel = viewModel()
@@ -106,6 +163,8 @@ fun ZynvetaApp(
     val resetError by viewModel.resetError.collectAsStateWithLifecycle()
     val showRegisterShop by viewModel.showRegisterShop.collectAsStateWithLifecycle()
     val registeredShops by viewModel.registeredShops.collectAsStateWithLifecycle()
+    val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
+    val biometricSavedEmail by viewModel.biometricSavedEmail.collectAsStateWithLifecycle()
 
     var showResetPassword by rememberSaveable { mutableStateOf(false) }
     var resetPrefillEmail by rememberSaveable { mutableStateOf("") }
@@ -113,6 +172,7 @@ fun ZynvetaApp(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val biometricAvailable = remember(context) { BiometricAuthHelper.isBiometricAvailable(context) }
 
     var firebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     DisposableEffect(Unit) {
@@ -124,13 +184,16 @@ fun ZynvetaApp(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val showSnackbar: (String) -> Unit = { message ->
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { message ->
             snackbarHostState.showSnackbar(message)
         }
     }
 
-    // 1. Account Sign-In Gate (Email/Password or Google)
+    // 1. Account Sign-In Gate (Email/Password, Google, or Fingerprint)
     val signedInUser = firebaseUser
     val isSignedIn = signedInUser != null || authSession.isLoggedIn
     if (!isSignedIn) {
@@ -172,7 +235,11 @@ fun ZynvetaApp(
                     viewModel.completeGoogleSignIn(name, email)
                 },
                 onGoogleSignInError = viewModel::setAuthError,
-                onClearError = viewModel::clearAuthError
+                onClearError = viewModel::clearAuthError,
+                biometricAvailable = biometricAvailable,
+                biometricEnabled = biometricEnabled,
+                biometricSavedEmail = biometricSavedEmail,
+                onBiometricSuccess = viewModel::unlockWithBiometric
             )
         }
         return
@@ -218,236 +285,447 @@ fun ZynvetaApp(
             )
         } else {
 
-        // 3. Main Logged-In Shop Ledger Shell
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_DASHBOARD
+            // 3. Main Logged-In Shop Ledger Shell (Top Pages Access Menu, no bottom nav bar)
+            val navController = rememberNavController()
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = backStackEntry?.destination?.route ?: ROUTE_DASHBOARD
+            val activeDestination = NAV_DESTINATIONS.find { it.route == currentRoute } ?: NAV_DESTINATIONS.first()
 
-    val products by viewModel.products.collectAsStateWithLifecycle()
-    val customers by viewModel.customers.collectAsStateWithLifecycle()
-    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
-    val auditBatches by viewModel.auditBatches.collectAsStateWithLifecycle()
-    val settings by viewModel.shopSettings.collectAsStateWithLifecycle()
-    val metrics by viewModel.dashboardMetrics.collectAsStateWithLifecycle()
-    val weeklySales by viewModel.weeklySalesPoints.collectAsStateWithLifecycle()
-    val moneyFlow by viewModel.moneyFlowTotals.collectAsStateWithLifecycle()
-    val passportSummary by viewModel.passportSummary.collectAsStateWithLifecycle()
-    val aiState by viewModel.aiState.collectAsStateWithLifecycle()
-    val insightsState by viewModel.insightsState.collectAsStateWithLifecycle()
-    val askState by viewModel.askState.collectAsStateWithLifecycle()
-    val chainReport by viewModel.chainReport.collectAsStateWithLifecycle()
-    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+            val products by viewModel.products.collectAsStateWithLifecycle()
+            val customers by viewModel.customers.collectAsStateWithLifecycle()
+            val transactions by viewModel.transactions.collectAsStateWithLifecycle()
+            val auditBatches by viewModel.auditBatches.collectAsStateWithLifecycle()
+            val settings by viewModel.shopSettings.collectAsStateWithLifecycle()
+            val metrics by viewModel.dashboardMetrics.collectAsStateWithLifecycle()
+            val weeklySales by viewModel.weeklySalesPoints.collectAsStateWithLifecycle()
+            val moneyFlow by viewModel.moneyFlowTotals.collectAsStateWithLifecycle()
+            val passportSummary by viewModel.passportSummary.collectAsStateWithLifecycle()
+            val aiState by viewModel.aiState.collectAsStateWithLifecycle()
+            val insightsState by viewModel.insightsState.collectAsStateWithLifecycle()
+            val askState by viewModel.askState.collectAsStateWithLifecycle()
+            val chainReport by viewModel.chainReport.collectAsStateWithLifecycle()
+            val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
 
-    var showVoiceSheet by rememberSaveable { mutableStateOf(false) }
-    var showShopSwitcher by rememberSaveable { mutableStateOf(false) }
+            var showVoiceSheet by rememberSaveable { mutableStateOf(false) }
+            var showShopSwitcher by rememberSaveable { mutableStateOf(false) }
+            var showPagesSheet by rememberSaveable { mutableStateOf(false) }
 
-    val navigateTo: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
-
-        StorefrontBackground()
-
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                if (currentRoute != ROUTE_PASSPORT && currentRoute != ROUTE_INSIGHTS) {
-                    FloatingActionButton(
-                        onClick = { showVoiceSheet = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = BrassBright,
-                        modifier = Modifier.testTag("mic_fab")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = "Record voice transaction"
-                        )
-                    }
+            val navigateTo: (String) -> Unit = { route ->
+                navController.navigate(route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
-            },
-            bottomBar = {
-                if (!useRail) {
-                    NavigationBar(
-                        windowInsets = WindowInsets.navigationBars,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 2.dp
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                StorefrontBackground()
+
+                Scaffold(
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    containerColor = Color.Transparent,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Top Pages Access Button
+                                    IconButton(
+                                        onClick = { showPagesSheet = true },
+                                        modifier = Modifier.testTag("top_pages_menu_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.GridView,
+                                            contentDescription = "Open pages menu",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { showPagesSheet = true }
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (currentRoute == ROUTE_DASHBOARD) "Zynveta" else activeDestination.label,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = SpaceGroteskFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${settings.shopName} • Tap menu for pages",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    // Quick Shop / Account / Fingerprint Button
+                                    IconButton(
+                                        onClick = { showShopSwitcher = true },
+                                        modifier = Modifier.testTag("top_account_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Storefront,
+                                            contentDescription = "Switch shop or manage security",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                                )
+                            }
+                        }
+                    },
+                    floatingActionButton = {
+                        if (currentRoute != ROUTE_PASSPORT && currentRoute != ROUTE_INSIGHTS) {
+                            FloatingActionButton(
+                                onClick = { showVoiceSheet = true },
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = BrassBright,
+                                modifier = Modifier.testTag("mic_fab")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "Record voice transaction"
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = ROUTE_DASHBOARD,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
                     ) {
-                        NAV_DESTINATIONS.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTo(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
-                                    )
-                                },
-                                label = { Text(dest.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                                ),
-                                modifier = Modifier.testTag("nav_${dest.route}")
+                        composable(ROUTE_DASHBOARD) {
+                            DashboardScreen(
+                                settings = settings,
+                                metrics = metrics,
+                                weeklySales = weeklySales,
+                                transactions = transactions,
+                                chainReport = chainReport,
+                                isSyncing = isSyncing,
+                                onOpenVoiceSheet = { showVoiceSheet = true },
+                                onOpenShopSwitcher = { showShopSwitcher = true },
+                                onSyncNow = viewModel::syncNow,
+                                onNavigateInventory = { navigateTo(ROUTE_INVENTORY) },
+                                onNavigateInsights = { navigateTo(ROUTE_INSIGHTS) },
+                                onNavigateDeni = { navigateTo(ROUTE_DENI) },
+                                onNavigatePassport = { navigateTo(ROUTE_PASSPORT) },
+                                onExportFeedback = showSnackbar
+                            )
+                        }
+                        composable(ROUTE_INVENTORY) {
+                            InventoryScreen(
+                                shopName = settings.shopName,
+                                shopCode = settings.shopCode,
+                                products = products,
+                                onAdjustStock = viewModel::adjustStock,
+                                onSaveProduct = viewModel::saveProduct,
+                                onExportFeedback = showSnackbar
+                            )
+                        }
+                        composable(ROUTE_INSIGHTS) {
+                            AiInsightsScreen(
+                                shopName = settings.shopName,
+                                insightsState = insightsState,
+                                askState = askState,
+                                weeklySales = weeklySales,
+                                cashCollectedKes = moneyFlow.first,
+                                deniIssuedKes = moneyFlow.second,
+                                expensesKes = moneyFlow.third,
+                                onGenerateInsights = viewModel::generateBusinessInsights,
+                                onAskQuestion = viewModel::askAiAdvisor
+                            )
+                        }
+                        composable(ROUTE_DENI) {
+                            DeniScreen(
+                                shopName = settings.shopName,
+                                shopCode = settings.shopCode,
+                                customers = customers,
+                                onRecordRepayment = viewModel::recordRepayment,
+                                onAddCustomer = viewModel::addCustomer,
+                                onExportFeedback = showSnackbar
+                            )
+                        }
+                        composable(ROUTE_PASSPORT) {
+                            PassportScreen(
+                                summary = passportSummary,
+                                settings = settings,
+                                transactions = transactions,
+                                chainReport = chainReport,
+                                auditBatches = auditBatches,
+                                onVerifyChain = { viewModel.verifyChainIntegrity(announce = true) },
+                                onSyncNow = viewModel::syncNow,
+                                onSaveSettings = viewModel::saveSettings,
+                                onExportFeedback = showSnackbar
                             )
                         }
                     }
                 }
             }
-        ) { innerPadding ->
+
+            if (showPagesSheet) {
+                PagesMenuSheet(
+                    shopName = settings.shopName,
+                    currentRoute = currentRoute,
+                    onSelectRoute = { route ->
+                        showPagesSheet = false
+                        navigateTo(route)
+                    },
+                    onOpenSecurity = {
+                        showPagesSheet = false
+                        showShopSwitcher = true
+                    },
+                    onSyncNow = {
+                        showPagesSheet = false
+                        viewModel.syncNow()
+                    },
+                    onDismiss = { showPagesSheet = false }
+                )
+            }
+
+            if (showVoiceSheet) {
+                VoiceTransactionSheet(
+                    aiState = aiState,
+                    onDismiss = {
+                        showVoiceSheet = false
+                        viewModel.resetAiState()
+                    },
+                    onListeningChange = viewModel::setVoiceListening,
+                    onParseRequested = viewModel::parseTranscript,
+                    onConfirmSave = { parsed ->
+                        viewModel.saveParsedTransaction(parsed)
+                        showVoiceSheet = false
+                    },
+                    onResetAiState = viewModel::resetAiState
+                )
+            }
+
+            if (showShopSwitcher) {
+                val userShops = registeredShops.filter { it.ownerUserId == authSession.userId }
+                    .ifEmpty { registeredShops }
+                ShopSwitcherSheet(
+                    session = authSession,
+                    shops = userShops,
+                    onSelectShop = { shop ->
+                        viewModel.switchShop(shop)
+                        showShopSwitcher = false
+                    },
+                    onAddNewShop = {
+                        showShopSwitcher = false
+                        viewModel.openRegisterShop()
+                    },
+                    onChangePassword = if (firebaseUser == null) {
+                        {
+                            showShopSwitcher = false
+                            viewModel.startPasswordReset(authSession.contact, skipToNewPassword = true)
+                            showResetPassword = true
+                        }
+                    } else null,
+                    biometricAvailable = biometricAvailable,
+                    biometricEnabled = biometricEnabled,
+                    onToggleBiometric = viewModel::setBiometricEnabled,
+                    onBiometricMessage = showSnackbar,
+                    onLogout = {
+                        showShopSwitcher = false
+                        if (firebaseUser != null) {
+                            signOutFromGoogle(credentialManager, scope) {
+                                viewModel.logout()
+                            }
+                        } else {
+                            viewModel.logout()
+                        }
+                    },
+                    onDismiss = { showShopSwitcher = false }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PagesMenuSheet(
+    shopName: String,
+    currentRoute: String,
+    onSelectRoute: (String) -> Unit,
+    onOpenSecurity: () -> Unit,
+    onSyncNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (useRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Dashboard Pages",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = SpaceGroteskFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = shopName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            NAV_DESTINATIONS.forEach { dest ->
+                val selected = currentRoute == dest.route
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectRoute(dest.route) }
+                        .testTag("page_menu_${dest.route}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        NAV_DESTINATIONS.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateTo(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
-                                    )
-                                },
-                                label = { Text(dest.label) }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = dest.label,
+                                    tint = if (selected) BrassBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = dest.label,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = dest.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = "Current page",
+                                tint = VerifiedTeal,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
+            }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_DASHBOARD,
-                    modifier = Modifier.weight(1f)
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenSecurity,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("page_menu_security_button")
                 ) {
-                    composable(ROUTE_DASHBOARD) {
-                        DashboardScreen(
-                            settings = settings,
-                            metrics = metrics,
-                            weeklySales = weeklySales,
-                            transactions = transactions,
-                            chainReport = chainReport,
-                            isSyncing = isSyncing,
-                            onOpenVoiceSheet = { showVoiceSheet = true },
-                            onOpenShopSwitcher = { showShopSwitcher = true },
-                            onSyncNow = viewModel::syncNow,
-                            onNavigateInventory = { navigateTo(ROUTE_INVENTORY) },
-                            onNavigateInsights = { navigateTo(ROUTE_INSIGHTS) },
-                            onNavigateDeni = { navigateTo(ROUTE_DENI) },
-                            onNavigatePassport = { navigateTo(ROUTE_PASSPORT) }
-                        )
-                    }
-                    composable(ROUTE_INVENTORY) {
-                        InventoryScreen(
-                            products = products,
-                            onAdjustStock = viewModel::adjustStock,
-                            onSaveProduct = viewModel::saveProduct
-                        )
-                    }
-                    composable(ROUTE_INSIGHTS) {
-                        AiInsightsScreen(
-                            shopName = settings.shopName,
-                            insightsState = insightsState,
-                            askState = askState,
-                            weeklySales = weeklySales,
-                            cashCollectedKes = moneyFlow.first,
-                            deniIssuedKes = moneyFlow.second,
-                            expensesKes = moneyFlow.third,
-                            onGenerateInsights = viewModel::generateBusinessInsights,
-                            onAskQuestion = viewModel::askAiAdvisor
-                        )
-                    }
-                    composable(ROUTE_DENI) {
-                        DeniScreen(
-                            shopName = settings.shopName,
-                            customers = customers,
-                            onRecordRepayment = viewModel::recordRepayment,
-                            onAddCustomer = viewModel::addCustomer
-                        )
-                    }
-                    composable(ROUTE_PASSPORT) {
-                        PassportScreen(
-                            summary = passportSummary,
-                            settings = settings,
-                            chainReport = chainReport,
-                            auditBatches = auditBatches,
-                            onVerifyChain = { viewModel.verifyChainIntegrity(announce = true) },
-                            onSyncNow = viewModel::syncNow,
-                            onSaveSettings = viewModel::saveSettings
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Fingerprint,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Account", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onSyncNow,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("page_menu_backup_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Back Up", maxLines = 1)
                 }
             }
-        }
-    }
-
-    if (showVoiceSheet) {
-        VoiceTransactionSheet(
-            aiState = aiState,
-            onDismiss = {
-                showVoiceSheet = false
-                viewModel.resetAiState()
-            },
-            onListeningChange = viewModel::setVoiceListening,
-            onParseRequested = viewModel::parseTranscript,
-            onConfirmSave = { parsed ->
-                viewModel.saveParsedTransaction(parsed)
-                showVoiceSheet = false
-            },
-            onResetAiState = viewModel::resetAiState
-        )
-    }
-
-    if (showShopSwitcher) {
-        val userShops = registeredShops.filter { it.ownerUserId == authSession.userId }
-            .ifEmpty { registeredShops }
-        ShopSwitcherSheet(
-            session = authSession,
-            shops = userShops,
-            onSelectShop = { shop ->
-                viewModel.switchShop(shop)
-                showShopSwitcher = false
-            },
-            onAddNewShop = {
-                showShopSwitcher = false
-                viewModel.openRegisterShop()
-            },
-            onChangePassword = if (firebaseUser == null) {
-                {
-                    showShopSwitcher = false
-                    viewModel.startPasswordReset(authSession.contact, skipToNewPassword = true)
-                    showResetPassword = true
-                }
-            } else null,
-            onLogout = {
-                showShopSwitcher = false
-                if (firebaseUser != null) {
-                    signOutFromGoogle(credentialManager, scope) {
-                        viewModel.logout()
-                    }
-                } else {
-                    viewModel.logout()
-                }
-            },
-            onDismiss = { showShopSwitcher = false }
-        )
-        }
         }
     }
 }

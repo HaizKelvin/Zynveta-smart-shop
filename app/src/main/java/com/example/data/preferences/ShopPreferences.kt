@@ -29,6 +29,10 @@ class ShopPreferences(private val context: Context) {
         val ACTIVE_USER_CONTACT = stringPreferencesKey("active_user_contact")
         val ACTIVE_SHOP_ID = longPreferencesKey("active_shop_id")
         val PURGED_LEGACY_SAMPLES = booleanPreferencesKey("purged_legacy_samples_v1")
+
+        val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
+        val BIOMETRIC_USER_ID = longPreferencesKey("biometric_user_id")
+        val BIOMETRIC_USER_EMAIL = stringPreferencesKey("biometric_user_email")
     }
 
     val settingsFlow: Flow<ShopSettings> = context.shopDataStore.data.map { prefs ->
@@ -50,6 +54,35 @@ class ShopPreferences(private val context: Context) {
             contact = prefs[Keys.ACTIVE_USER_CONTACT] ?: "",
             activeShopId = prefs[Keys.ACTIVE_SHOP_ID] ?: 0L
         )
+    }
+
+    val biometricEnabledFlow: Flow<Boolean> = context.shopDataStore.data.map { prefs ->
+        prefs[Keys.BIOMETRIC_ENABLED] ?: false
+    }
+
+    val biometricSavedEmailFlow: Flow<String> = context.shopDataStore.data.map { prefs ->
+        prefs[Keys.BIOMETRIC_USER_EMAIL] ?: ""
+    }
+
+    suspend fun getBiometricUserId(): Long? {
+        val prefs = context.shopDataStore.data.first()
+        val enabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false
+        val userId = prefs[Keys.BIOMETRIC_USER_ID] ?: 0L
+        return if (enabled && userId > 0L) userId else null
+    }
+
+    suspend fun setBiometricEnrollment(enabled: Boolean, userId: Long = 0L, email: String = "") {
+        context.shopDataStore.edit { prefs ->
+            if (enabled && userId > 0L && email.isNotBlank()) {
+                prefs[Keys.BIOMETRIC_ENABLED] = true
+                prefs[Keys.BIOMETRIC_USER_ID] = userId
+                prefs[Keys.BIOMETRIC_USER_EMAIL] = email.trim()
+            } else {
+                prefs[Keys.BIOMETRIC_ENABLED] = false
+                prefs[Keys.BIOMETRIC_USER_ID] = 0L
+                prefs[Keys.BIOMETRIC_USER_EMAIL] = ""
+            }
+        }
     }
 
     suspend fun getSettings(): ShopSettings = settingsFlow.first()
