@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: zynveta-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/zynveta}
+    username: ${DATABASE_USERNAME:zynveta}
+    password: ${DATABASE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
+
+server:
+  port: ${PORT:8080}
+
+zynveta:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 604800000
+  gemini:
+    api-key: ${GEMINI_API_KEY}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    base-url: https://generativelanguage.googleapis.com/v1beta
+  blockchain:
+    enabled: ${BLOCKCHAIN_ENABLED:false}
+    rpc-url: ${EVM_RPC_URL:https://alfajores-forno.celo-testnet.org}
+    chain-id: ${EVM_CHAIN_ID:44787}
+    contract-address: ${DUKA_AUDIT_LEDGER_ADDRESS:}
+    relayer-private-key: ${RELAYER_PRIVATE_KEY:}
+    explorer-tx-base-url: ${EXPLORER_TX_BASE_URL:https://alfajores.celoscan.io/tx/}
+    anchor-cron: "0 0 * * * *"

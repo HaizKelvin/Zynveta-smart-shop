@@ -1,0 +1,6 @@
+{
+  "name": "Zynveta",
+  "description": "Offline-first voice shop bookkeeper, inventory tracker, and tamper-evident credit ledger with Swahili, Sheng, and English AI parsing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
